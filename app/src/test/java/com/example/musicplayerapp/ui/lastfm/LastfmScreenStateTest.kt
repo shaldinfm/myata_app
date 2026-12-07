@@ -18,22 +18,10 @@ class LastfmScreenStateTest {
 
     @Test
     fun `each link maps to its card`() {
-        assertEquals(LastfmCardState.Disconnected, LastfmScreenState.cardFor(LastfmLink.NotLinked, null))
-        assertEquals(LastfmCardState.AuthorizationPending, LastfmScreenState.cardFor(pending, null))
-        assertEquals(LastfmCardState.Connected("f0ul482", 1_248), LastfmScreenState.cardFor(linked, 1_248))
-        assertEquals(LastfmCardState.ReauthRequired("f0ul482"), LastfmScreenState.cardFor(reauth, null))
-    }
-
-    @Test
-    fun `a linked account with no count yet is still connected`() {
-        assertEquals(LastfmCardState.Connected("f0ul482", null), LastfmScreenState.cardFor(linked, null))
-    }
-
-    @Test
-    fun `the count is only ever attached to a linked account`() {
-        // A stale count must not survive into another state.
-        assertEquals(LastfmCardState.Disconnected, LastfmScreenState.cardFor(LastfmLink.NotLinked, 1_248))
-        assertEquals(LastfmCardState.ReauthRequired("f0ul482"), LastfmScreenState.cardFor(reauth, 1_248))
+        assertEquals(LastfmCardState.Disconnected, LastfmScreenState.cardFor(LastfmLink.NotLinked))
+        assertEquals(LastfmCardState.AuthorizationPending, LastfmScreenState.cardFor(pending))
+        assertEquals(LastfmCardState.Connected("f0ul482"), LastfmScreenState.cardFor(linked))
+        assertEquals(LastfmCardState.ReauthRequired("f0ul482"), LastfmScreenState.cardFor(reauth))
     }
 
     @Test
@@ -68,6 +56,6 @@ class LastfmScreenStateTest {
             LastfmCard.contentFor(LastfmCardState.ReauthRequired("f0ul482")).secondaryLabelRes,
         )
         assertNull(LastfmCard.contentFor(LastfmCardState.Disconnected).secondaryLabelRes)
-        assertNull(LastfmCard.contentFor(LastfmCardState.Connected("f0ul482", 1)).secondaryLabelRes)
+        assertNull(LastfmCard.contentFor(LastfmCardState.Connected("f0ul482")).secondaryLabelRes)
     }
 }

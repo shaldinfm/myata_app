@@ -107,7 +107,7 @@ object LastfmBackend {
      *
      * Checked three times over: `ScrobbleSender` and `NowPlayingSender` before
      * building a request, and [HttpLastfmApi] refuses a write method regardless.
-     * Reads and authentication never consult it.
+     * Authentication never consults it.
      */
     val writesEnabled: Boolean
         get() = writesOverride ?: BuildConfig.LASTFM_LIVE_WRITES

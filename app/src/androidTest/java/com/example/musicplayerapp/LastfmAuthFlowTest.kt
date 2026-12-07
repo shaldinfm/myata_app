@@ -39,6 +39,10 @@ import org.junit.runner.RunWith
  * started - [LastfmAuthLauncher] hands the Intent to the test instead. One test uses
  * the real launcher under a blocking monitor, which records the launch and starts
  * nothing.
+ *
+ * Every test ends by checking that the screen asked Last.fm for nothing outside the
+ * methods that stay free without Last.fm Pro (from 1 December 2026) - see
+ * [FREE_WITHOUT_PRO].
  */
 @RunWith(AndroidJUnit4::class)
 class LastfmAuthFlowTest {
@@ -66,11 +70,16 @@ class LastfmAuthFlowTest {
 
     @After
     fun tearDown() {
-        LastfmAuthLauncher.launchOverrideForTest = null
-        // The offline transport, never null - see LiveLastfm.restoreOffline.
-        LiveLastfm.restoreOffline()
-        LastfmConfig.configuredOverrideForTest = null
-        store.write(LastfmStoredSession.EMPTY)
+        try {
+            val paid = api.calls.filterNot { it in FREE_WITHOUT_PRO }
+            assertEquals("methods that need Last.fm Pro were called", emptyList<String>(), paid)
+        } finally {
+            LastfmAuthLauncher.launchOverrideForTest = null
+            // The offline transport, never null - see LiveLastfm.restoreOffline.
+            LiveLastfm.restoreOffline()
+            LastfmConfig.configuredOverrideForTest = null
+            store.write(LastfmStoredSession.EMPTY)
+        }
     }
 
     // ---- connecting --------------------------------------------------------------
@@ -107,28 +116,28 @@ class LastfmAuthFlowTest {
     // ---- resuming ----------------------------------------------------------------
 
     @Test
-    fun resuming_with_a_pending_token_exchanges_once_links_and_shows_the_lifetime_count() {
+    fun resuming_with_a_pending_token_exchanges_once_and_links() {
         seedPending("tok-flow-2")
         api.reply("auth.getSession", SESSION_OK)
-        api.reply("user.getInfo", """{"user":{"name":"f0ul482","playcount":"1248"}}""")
 
         withMainActivity { scenario ->
             openLastfm()
             awaitHeading(R.string.lastfm_card_connected_heading)
-            awaitText(R.id.lastfm_body_2, "Всего в Last.fm: 1 248 скробблов")
-            on { a -> assertEquals("f0ul482", a.findViewById<TextView>(R.id.lastfm_body_1).text.toString()) }
+            on { a ->
+                assertEquals("f0ul482", a.findViewById<TextView>(R.id.lastfm_body_1).text.toString())
+                assertEquals("no count line", View.GONE, a.findViewById<View>(R.id.lastfm_body_2).visibility)
+            }
 
             assertEquals(
                 LastfmStoredSession(sessionKey = "sk-flow", username = "f0ul482"),
                 store.read(),
             )
 
-            // Another resume: already linked, so nothing more is exchanged, and the
-            // count is not fetched again for the same account.
+            // Another resume: already linked, so nothing more is exchanged - and
+            // linking asked for nothing but the exchange itself.
             cycle(scenario)
             Thread.sleep(300)
-            assertEquals(1, api.calls.count { it == "auth.getSession" })
-            assertEquals(1, api.calls.count { it == "user.getInfo" })
+            assertEquals(listOf("auth.getSession"), api.calls)
         }
     }
 
@@ -182,7 +191,6 @@ class LastfmAuthFlowTest {
     @Test
     fun disconnect_clears_everything_locally_and_tells_Last_fm_nothing() {
         store.write(LastfmStoredSession(sessionKey = "sk-flow", username = "f0ul482"))
-        api.reply("user.getInfo", """{"user":{"name":"f0ul482","playcount":"5"}}""")
 
         withMainActivity {
             openLastfm()
@@ -191,7 +199,7 @@ class LastfmAuthFlowTest {
             tap(R.id.lastfm_action) // Отключить
             awaitHeading(R.string.lastfm_card_disconnected_heading)
             assertEquals(LastfmStoredSession.EMPTY, store.read())
-            assertEquals("disconnect is local only", listOf("user.getInfo"), api.calls)
+            assertEquals("disconnect is local only", emptyList<String>(), api.calls)
         }
     }
 
@@ -217,19 +225,35 @@ class LastfmAuthFlowTest {
         }
     }
 
+    /**
+     * Regression (Last.fm Pro, 1 December 2026): a linked account comes back from
+     * disk - a fresh launch, the screen opened, resumed, recreated - with no request
+     * at all. It used to read `user.getInfo` for the card's lifetime count, a method
+     * that now needs Pro; the card shows the username alone, with no gap below it.
+     */
     @Test
-    fun a_count_that_cannot_be_read_leaves_the_account_linked() {
+    fun a_linked_account_restores_and_shows_its_card_without_any_request() {
         store.write(LastfmStoredSession(sessionKey = "sk-flow", username = "f0ul482"))
-        // user.getInfo unscripted: the fake answers "unreachable".
 
-        withMainActivity {
+        withMainActivity { scenario ->
             openLastfm()
             awaitHeading(R.string.lastfm_card_connected_heading)
-            awaitTrue("the lookup ran") { "user.getInfo" in api.calls }
-            Thread.sleep(200)
-            on { a -> assertEquals(View.INVISIBLE, a.findViewById<View>(R.id.lastfm_body_2).visibility) }
-            assertEquals("still linked", "sk-flow", store.read().sessionKey)
+            on { a ->
+                assertEquals("f0ul482", a.findViewById<TextView>(R.id.lastfm_body_1).text.toString())
+                assertEquals(View.GONE, a.findViewById<View>(R.id.lastfm_body_2).visibility)
+                assertEquals(View.VISIBLE, a.findViewById<View>(R.id.lastfm_check).visibility)
+                assertEquals(
+                    a.getString(R.string.lastfm_action_disconnect),
+                    a.findViewById<TextView>(R.id.lastfm_action).text.toString(),
+                )
+            }
+            cycle(scenario)
+            scenario.recreate()
+            awaitHeading(R.string.lastfm_card_connected_heading)
+            Thread.sleep(500)
+            assertEquals("the screen made no request", emptyList<String>(), api.calls)
         }
+        assertEquals("the session is untouched", LastfmStoredSession(sessionKey = "sk-flow", username = "f0ul482"), store.read())
     }
 
     // ---- recreation --------------------------------------------------------------
@@ -248,7 +272,6 @@ class LastfmAuthFlowTest {
 
         // A new activity and a new ViewModel: everything comes back from the store.
         api.replyAlways("auth.getSession", SESSION_OK)
-        api.reply("user.getInfo", """{"user":{"name":"f0ul482","playcount":"1"}}""")
         withMainActivity {
             openLastfm()
             awaitHeading(R.string.lastfm_card_connected_heading)
@@ -391,5 +414,18 @@ class LastfmAuthFlowTest {
 
     private companion object {
         const val SESSION_OK = """{"session":{"name":"f0ul482","key":"sk-flow","subscriber":0}}"""
+
+        /**
+         * What Last.fm still answers without Pro on the key's account, from
+         * https://support.last.fm/t/api-update-pro-will-not-be-required-to-use-scrobbling-methods/121188
+         */
+        val FREE_WITHOUT_PRO = setOf(
+            "auth.getToken",
+            "auth.getSession",
+            "track.updateNowPlaying",
+            "track.scrobble",
+            "track.removeNowPlaying",
+            "auth.getMobileSession",
+        )
     }
 }

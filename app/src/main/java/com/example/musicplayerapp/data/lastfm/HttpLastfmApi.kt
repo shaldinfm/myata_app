@@ -24,8 +24,7 @@ import okhttp3.Request
  * [LastfmBackend.armForProduction] is called from `MyataApplication.onCreate` and
  * nowhere else. A JVM test never runs that, so if one ever reached this class it
  * would fail loudly here instead of reaching the network - and that holds even on a
- * developer machine with real credentials, where signing alone would not stop it:
- * `user.getInfo` is unsigned and needs nothing but the public api key.
+ * developer machine with real credentials, where signing alone would not stop it.
  *
  * ## Nothing that could hold a secret ever leaves this class
  *

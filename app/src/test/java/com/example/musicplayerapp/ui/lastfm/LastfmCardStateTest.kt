@@ -33,14 +33,15 @@ class LastfmCardStateTest {
 
     @Test
     fun `connected is the frozen Connected card`() {
-        val c = LastfmCard.contentFor(LastfmCardState.Connected("f0ul482", 22_258))
+        val c = LastfmCard.contentFor(LastfmCardState.Connected("f0ul482"))
 
         assertEquals(R.string.lastfm_card_connected_heading, c.headingRes)
         assertEquals(R.string.lastfm_action_disconnect, c.buttonLabelRes)
         assertTrue("the mark is primary only when linked", c.logoTintPrimary)
         assertTrue(c.showCheck)
         assertFalse("disconnect is the outlined button", c.buttonPrimary)
-        // Both lines come from the account, not from resources.
+        // The one line is the account's name, not a resource, and there is no
+        // second: the Last.fm total needs Pro (user.getInfo) and is not shown.
         assertEquals(0, c.bodyFirstRes)
         assertNull(c.bodySecondRes)
     }
@@ -79,7 +80,7 @@ class LastfmCardStateTest {
             LastfmCardState.Disconnected,
             LastfmCardState.AuthorizationPending,
             LastfmCardState.ReauthRequired("f0ul482"),
-            LastfmCardState.Connected("f0ul482", 1),
+            LastfmCardState.Connected("f0ul482"),
         )
         assertEquals(1, states.count { LastfmCard.contentFor(it).logoTintPrimary })
         assertEquals(1, states.count { LastfmCard.contentFor(it).showCheck })
@@ -94,7 +95,7 @@ class LastfmCardStateTest {
             LastfmCardState.Disconnected,
             LastfmCardState.AuthorizationPending,
             LastfmCardState.ReauthRequired("x"),
-            LastfmCardState.Connected("x", null),
+            LastfmCardState.Connected("x"),
         )
         val headings = states.map { LastfmCard.contentFor(it).headingRes }
         val buttons = states.map { LastfmCard.contentFor(it).buttonLabelRes }
@@ -103,21 +104,9 @@ class LastfmCardStateTest {
     }
 
     @Test
-    fun `a connected account with no playcount is still connected`() {
-        // The count is an enrichment. A failed user_getInfo must not downgrade the
-        // card to a state that says the listener is not linked.
-        val c = LastfmCard.contentFor(LastfmCardState.Connected("f0ul482", null))
-
-        assertTrue(c.logoTintPrimary)
-        assertTrue(c.showCheck)
-        assertEquals(R.string.lastfm_action_disconnect, c.buttonLabelRes)
-    }
-
-    @Test
     fun `connected carries the username it was given`() {
-        val state = LastfmCardState.Connected("f0ul482", 22_258)
+        val state = LastfmCardState.Connected("f0ul482")
         assertEquals("f0ul482", state.username)
-        assertEquals(22_258L, state.playcount)
-        assertNotEquals(state, LastfmCardState.Connected("someone-else", 22_258))
+        assertNotEquals(state, LastfmCardState.Connected("someone-else"))
     }
 }

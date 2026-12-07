@@ -43,15 +43,16 @@ sealed class LastfmCardState {
     data object AuthorizationPending : LastfmCardState()
 
     /**
-     * Linked. The frozen `Connected` card.
+     * Linked. The frozen `Connected` card, with the username as its one body line.
+     *
+     * The frame's second line - the account's lifetime total - is gone: it came
+     * from `user.getInfo`, which needs Last.fm Pro since 1 December 2026, and the
+     * card shows nothing that a free api key cannot read. The card closes up
+     * around the one line rather than keeping its space.
      *
      * @property username the Last.fm account name, shown as-is.
-     * @property playcount the account's **lifetime** Last.fm total from
-     *   `user.getInfo`, or null while it is being fetched or if it could not be
-     *   read. Null renders the username alone rather than an error or a zero -
-     *   a count is an enrichment, and a wrong one is worse than none.
      */
-    data class Connected(val username: String, val playcount: Long?) : LastfmCardState()
+    data class Connected(val username: String) : LastfmCardState()
 
     /**
      * The stored session is no longer accepted and the listener has to authorise

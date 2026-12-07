@@ -5,6 +5,7 @@ import com.example.musicplayerapp.data.lastfm.IgnoredScrobble
 import com.example.musicplayerapp.data.lastfm.LastfmApi
 import com.example.musicplayerapp.data.lastfm.LastfmAuth
 import com.example.musicplayerapp.data.lastfm.LastfmBackend
+import com.example.musicplayerapp.data.lastfm.LastfmError
 import com.example.musicplayerapp.data.lastfm.LastfmRequestFactory
 import com.example.musicplayerapp.data.lastfm.LastfmResponses
 import com.example.musicplayerapp.data.lastfm.LastfmResult
@@ -59,9 +60,9 @@ import kotlinx.coroutines.sync.withLock
  * ## Logging
  *
  * `SCROBBLE_SEND`, `_SEND_RESULT`, `_SEND_ERROR`, `_SEND_UNREACHABLE`,
- * `_SEND_UNMAPPED`, `_SEND_BLOCKED`: counts, codes, stream ids, unix seconds and
- * exception class names. Never the session key, signature, request body, artist,
- * title or username.
+ * `_SEND_UNMAPPED`, `_SEND_BLOCKED`: counts, codes and their [LastfmError] names,
+ * stream ids, unix seconds and exception class names. Never the session key,
+ * signature, request body, artist, title or username.
  */
 class ScrobbleSender(
     private val dao: () -> ScrobbleQueueDao,
@@ -171,7 +172,9 @@ class ScrobbleSender(
     }
 
     private suspend fun onGlobalError(code: Int, batch: List<ScrobbleQueueEntry>, now: Long, linked: Linked): Result? {
-        log.event("SCROBBLE_SEND_ERROR", "code" to code, "batch" to batch.size)
+        // The code's name beside the number, so a log says PRO_REQUIRED rather than
+        // leaving 33 to be looked up; null for a code nobody has named.
+        log.event("SCROBBLE_SEND_ERROR", "code" to code, "error" to LastfmError.from(code)?.name, "batch" to batch.size)
         return when (ScrobblePolicy.forGlobalError(code)) {
             ScrobblePolicy.Global.Retry -> {
                 backOff(batch, now)

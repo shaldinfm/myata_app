@@ -5,9 +5,10 @@ package com.example.musicplayerapp.data.lastfm
  * means for the caller.
  *
  * Codes are from https://www.last.fm/api/errorcodes plus the three token states
- * documented on the `auth.getSession` method page. Only the ones reachable from
- * the four methods this app uses are named; anything else arrives as
- * [LastfmAction.Park] through [actionForCode], which is the safe answer for an
+ * documented on the `auth.getSession` method page, and 33 from Last.fm's
+ * announcement of API access requiring Pro (1 December 2026). Only the ones
+ * reachable from the four methods this app uses are named; anything else arrives
+ * as [LastfmAction.Park] through [actionForCode], which is the safe answer for an
  * error nobody has reasoned about.
  *
  * ## Why the action is here and not at the call site
@@ -103,6 +104,22 @@ enum class LastfmError(val code: Int) {
      * leaving the delay to the caller.
      */
     RATE_LIMIT_EXCEEDED(29),
+
+    /**
+     * 33 - the method needs Last.fm Pro on the account that owns the api key.
+     *
+     * Since 1 December 2026 Last.fm answers every method outside its free set with
+     * this. The free set is the scrobbling one - `auth.getToken`, `auth.getSession`,
+     * `track.updateNowPlaying`, `track.scrobble` (and `track.removeNowPlaying`,
+     * `auth.getMobileSession`, which this app does not use) - and this app calls
+     * nothing else, so meeting it means Last.fm has moved one of those behind Pro.
+     *
+     * Named so that it is diagnosed as what it is. It says nothing about the
+     * listener or their session - never re-authenticate, never disconnect - and
+     * nothing about the row, which would be accepted by a key that may call the
+     * method: so it parks, keeping every scrobble.
+     */
+    PRO_REQUIRED(33),
     ;
 
     companion object {
@@ -210,6 +227,10 @@ fun actionForCode(code: Int): LastfmAction = when (LastfmError.from(code)) {
     LastfmError.INVALID_FORMAT,
     LastfmError.INVALID_METHOD_SIGNATURE,
     LastfmError.DEPRECATED_REQUEST -> LastfmAction.Park
+
+    // Not the listener's and not the row's: the key may not call this method. The
+    // rows wait, untouched, for a key or a method that can deliver them.
+    LastfmError.PRO_REQUIRED -> LastfmAction.Park
 
     // Permanent and about this row: no build and no retry makes a malformed
     // parameter acceptable.

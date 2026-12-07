@@ -102,6 +102,18 @@ class LastfmErrorTest {
         assertEquals(LastfmError.TEMPORARY_ERROR, LastfmError.from(16))
         assertEquals(LastfmError.SUSPENDED_API_KEY, LastfmError.from(26))
         assertEquals(LastfmError.RATE_LIMIT_EXCEEDED, LastfmError.from(29))
+        assertEquals(LastfmError.PRO_REQUIRED, LastfmError.from(33))
+    }
+
+    @Test
+    fun `pro required is named, and parks - never re-auth, never a drop`() {
+        // Last.fm's answer, from 1 December 2026, to any method outside the free
+        // scrobbling set on a key without Pro. Not the listener's session and not the
+        // row: the account stays linked and every scrobble is kept.
+        assertEquals(33, LastfmError.PRO_REQUIRED.code)
+        assertEquals(LastfmAction.Park, actionForCode(33))
+        assertTrue(actionForCode(33) != LastfmAction.Reauthenticate)
+        assertTrue(actionForCode(33) != LastfmAction.Drop)
     }
 
     @Test
@@ -135,6 +147,7 @@ class LastfmErrorTest {
             LastfmError.SUSPENDED_API_KEY to LastfmAction.DisableFeature,
             LastfmError.DEPRECATED_REQUEST to LastfmAction.Park,
             LastfmError.RATE_LIMIT_EXCEEDED to LastfmAction.Backoff(RATE_LIMIT_FLOOR_MS),
+            LastfmError.PRO_REQUIRED to LastfmAction.Park,
         )
 
         assertEquals(

@@ -12,17 +12,11 @@ import com.example.musicplayerapp.data.lastfm.LastfmLink
  */
 object LastfmScreenState {
 
-    /**
-     * The card for [link].
-     *
-     * @param playcount the lifetime count read for the linked username, or null
-     *   while it is being read or if it could not be. Only ever shown for the
-     *   account it was read for - the caller guarantees that.
-     */
-    fun cardFor(link: LastfmLink, playcount: Long?): LastfmCardState = when (link) {
+    /** The card for [link]. A read of the stored link; no request. */
+    fun cardFor(link: LastfmLink): LastfmCardState = when (link) {
         LastfmLink.NotLinked -> LastfmCardState.Disconnected
         is LastfmLink.Pending -> LastfmCardState.AuthorizationPending
-        is LastfmLink.Linked -> LastfmCardState.Connected(link.username, playcount)
+        is LastfmLink.Linked -> LastfmCardState.Connected(link.username)
         is LastfmLink.ReauthRequired -> LastfmCardState.ReauthRequired(link.username)
     }
 

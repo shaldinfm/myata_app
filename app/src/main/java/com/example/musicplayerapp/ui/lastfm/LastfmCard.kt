@@ -43,8 +43,8 @@ object LastfmCard {
 
         is LastfmCardState.Connected -> LastfmCardContent(
             headingRes = R.string.lastfm_card_connected_heading,
-            // Both body lines are filled in from the account rather than a
-            // resource - see SettingsLastfmFragment.
+            // The one body line is the account's name rather than a resource -
+            // see SettingsLastfmFragment.
             bodyFirstRes = 0,
             bodySecondRes = null,
             buttonLabelRes = R.string.lastfm_action_disconnect,

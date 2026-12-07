@@ -18,7 +18,6 @@ import com.example.musicplayerapp.databinding.FragmentSettingsLastfmBinding
 import com.example.musicplayerapp.ui.lastfm.LastfmCard
 import com.example.musicplayerapp.ui.lastfm.LastfmCardState
 import com.example.musicplayerapp.ui.lastfm.LastfmAuthLauncher
-import com.example.musicplayerapp.ui.lastfm.LastfmCountText
 import com.example.musicplayerapp.ui.lastfm.LastfmEvent
 import com.example.musicplayerapp.ui.lastfm.LastfmViewModel
 
@@ -120,41 +119,26 @@ class SettingsLastfmFragment : Fragment() {
          *
          * Every difference between the four states passes through here, and
          * [LastfmCard.contentFor] decides all of it, so a state cannot be drawn
-         * with another state's button or tint. The geometry never moves: the second
-         * body line is hidden with `INVISIBLE`, not `GONE`, so the button stays at
-         * the y the frozen frame puts it at.
+         * with another state's button or tint. Where a two-line state has only one
+         * line to say (pending), the second is hidden with `INVISIBLE`, so the button
+         * stays at the y the frozen frame puts it at. The connected card is the one
+         * exception: its second line was the Last.fm total, which a free api key can
+         * no longer read, so the line is `GONE` and the card closes up around the
+         * username - no empty row where the count used to be.
          */
         @VisibleForTesting
         fun render(binding: FragmentSettingsLastfmBinding, state: LastfmCardState) {
-            val res = binding.root.resources
             val context = binding.root.context
             val content = LastfmCard.contentFor(state)
 
             binding.lastfmCardHeading.setText(content.headingRes)
 
-            // The connected card's two lines come from the account rather than from
-            // resources - the username as it is, and the lifetime total underneath.
+            // The connected card's one line is the account's name, as it is. Its
+            // second line is GONE, not INVISIBLE - see above.
             if (state is LastfmCardState.Connected) {
                 binding.lastfmBody1.text = state.username
-                val count = state.playcount
-                if (count == null) {
-                    // A count that could not be read is left out, never shown as 0
-                    // or as an error: the username alone is still true, and this
-                    // line is an enrichment.
-                    binding.lastfmBody2.text = ""
-                    binding.lastfmBody2.visibility = View.INVISIBLE
-                } else {
-                    binding.lastfmBody2.text = res.getString(
-                        R.string.lastfm_total_scrobbles,
-                        LastfmCountText.scrobbles(
-                            count,
-                            res.getString(R.string.lastfm_scrobbles_one),
-                            res.getString(R.string.lastfm_scrobbles_few),
-                            res.getString(R.string.lastfm_scrobbles_many),
-                        ),
-                    )
-                    binding.lastfmBody2.visibility = View.VISIBLE
-                }
+                binding.lastfmBody2.text = ""
+                binding.lastfmBody2.visibility = View.GONE
             } else {
                 binding.lastfmBody1.setText(content.bodyFirstRes)
                 val second = content.bodySecondRes
@@ -199,7 +183,7 @@ class SettingsLastfmFragment : Fragment() {
             )
 
             // The second, outlined button - pending and re-auth only. GONE otherwise,
-            // which is what keeps the other two cards at exactly 172.
+            // which keeps the disconnected card at exactly 172 and connected at 150.
             val secondary = content.secondaryLabelRes
             if (secondary == null) {
                 binding.lastfmActionSecondary.visibility = View.GONE

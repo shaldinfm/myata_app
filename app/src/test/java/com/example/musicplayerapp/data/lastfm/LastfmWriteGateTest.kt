@@ -74,12 +74,12 @@ class LastfmWriteGateTest {
     }
 
     @Test
-    fun `reads and auth are untouched by the gate`() = runBlocking {
+    fun `auth is untouched by the gate`() = runBlocking {
         LastfmBackend.armForProduction()
-        val read = api.send(factory.userGetInfo("someone"))
-        val auth = api.send(factory.authGetToken()!!)
-        assertTrue(read is LastfmTransportResult.Body)
-        assertTrue(auth is LastfmTransportResult.Body)
+        val token = api.send(factory.authGetToken()!!)
+        val session = api.send(factory.authGetSession("tok-fake")!!)
+        assertTrue(token is LastfmTransportResult.Body)
+        assertTrue(session is LastfmTransportResult.Body)
         assertEquals(listOf("GET", "GET"), reachedNetwork)
     }
 

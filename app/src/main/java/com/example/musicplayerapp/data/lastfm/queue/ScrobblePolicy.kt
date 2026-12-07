@@ -76,6 +76,10 @@ object ScrobblePolicy {
     fun forGlobalError(code: Int): Global = when (code) {
         11, 16 -> Global.Retry
         9 -> Global.Reauthenticate
+        // Pro required (LastfmError.PRO_REQUIRED). Named for the record, decided like
+        // every other refusal of the key rather than of the listener: the session is
+        // left alone and every row is kept for a process that can send it.
+        33 -> Global.StopUntilRestart
         else -> Global.StopUntilRestart
     }
 

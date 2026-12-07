@@ -310,6 +310,28 @@ class ScrobbleSenderTest {
     }
 
     @Test
+    fun `error 33, Pro required, keeps the session and every row, and is logged by name`() = runBlocking {
+        seed(row(t0), row(t0 + 300))
+        api.once { """{"error":33,"message":"This method requires Last.fm Pro"}""" }
+        val s = sender()
+        assertEquals(ScrobbleSender.Result.Blocked, s.drain())
+
+        assertTrue("never a re-auth", invalidated.isEmpty())
+        assertEquals("the account stays linked", LastfmStoredSession(sessionKey = "sk-x-1", username = "listener-x"), stored)
+        assertEquals("no row lost", listOf(row(t0), row(t0 + 300)), dao.rows.toList())
+        assertEquals("one request, no retry loop", 1, api.requests.size)
+        assertTrue(
+            "diagnosed as what it is",
+            logged.any { it.startsWith("SCROBBLE_SEND_ERROR") && it.contains("PRO_REQUIRED") && it.contains("33") },
+        )
+
+        // A fresh process sends them once the key may.
+        api.always { answer(it) }
+        assertEquals(ScrobbleSender.Result.Idle, sender().drain())
+        assertTrue(dao.rows.isEmpty())
+    }
+
+    @Test
     fun `a new process may try again once`() = runBlocking {
         seed(row(t0))
         api.once { """{"error":8,"message":"x"}""" }

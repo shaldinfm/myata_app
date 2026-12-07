@@ -18,9 +18,17 @@
   rather than inventing any of their own: same 358x172 plate, same heading, same
   two body lines, same button box.
 
-  What never moves is the **first button, at 112** - where the file puts it - in
-  every state. A state with one body line hides `lastfm_body_2` with INVISIBLE
-  rather than GONE for exactly that reason.
+  The **first button sits at 112** - where the file puts it - in every state but
+  connected. The pending card, which has one body line, hides `lastfm_body_2` with
+  INVISIBLE rather than GONE for exactly that reason.
+
+  ## Connected: one body line, 150 tall
+
+  The frozen connected card's second line was the account's Last.fm total, read
+  with `user.getInfo`. Since 1 December 2026 that method needs Last.fm Pro, which
+  this app does not use, so the line is gone - GONE rather than INVISIBLE, so the
+  card closes up around the username instead of keeping an empty row: 150 tall,
+  its button at 90.
 
   ## A second button, on two states only (G6b P3b)
 
@@ -180,8 +188,9 @@
                         tools:text="f0ul482" />
 
                     <!--
-                      INVISIBLE, never GONE, when a state has only one body line -
-                      see the header. The button's y is part of the frozen design.
+                      INVISIBLE when the pending card has only one body line - the
+                      button's y is part of the frozen design. GONE on the connected
+                      card only, which has no second line to show - see the header.
                     -->
                     <TextView
                         android:id="@+id/lastfm_body_2"
@@ -192,7 +201,7 @@
                         android:text="@string/lastfm_card_disconnected_body_2"
                         android:textAppearance="@style/TextAppearance.Myata.Onest.Regular.15_22"
                         android:textColor="@color/text_secondary"
-                        tools:text="Всего в Last.fm: 1 248 скробблов" />
+                        tools:text="прослушанные треки." />
 
                     <TextView
                         android:id="@+id/lastfm_action"
@@ -212,7 +221,7 @@
                       The second action (G6b P3b): the connected card's own outlined
                       button, 8 under the first. Present only on the pending and
                       re-auth cards; GONE everywhere else, which is what keeps the
-                      other two states at exactly 172.
+                      disconnected card at exactly 172 (and connected at 150).
                     -->
                     <TextView
                         android:id="@+id/lastfm_action_secondary"

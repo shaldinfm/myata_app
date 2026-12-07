@@ -57,7 +57,8 @@ class LastfmScreenLayoutTest {
                     val card = binding.lastfmCard
 
                     // 358 wide in every state. Its height follows its content since
-                    // P3b: 172 with one action, 224 with the second - see the layout.
+                    // P3b: 172 with one action, 224 with the second, and 150 for the
+                    // connected card, which has one body line - see the layout.
                     check(findings, "$where card width", dp(358), card.width.toFloat(), dm.density)
 
                     // The chain inside the card, box by box and gap by gap - not the
@@ -65,20 +66,28 @@ class LastfmScreenLayoutTest {
                     // independently, and at 420dpi 28/12/22dp land on 74/32/58px, so
                     // an absolute offset under six rounded boundaries drifts by 2px
                     // while every link in the chain is exact. The chain is what the
-                    // frame specifies: 16 / 28 / 12 / 22 / 22 / 12 / 44 [ / 8 / 44 ] / 16.
+                    // frame specifies: 16 / 28 / 12 / 22 [ / 22 ] / 12 / 44 [ / 8 / 44 ] / 16,
+                    // the second body line absent only on the connected card.
                     val heading = binding.lastfmCardHeading.parent as View
                     val b1 = binding.lastfmBody1
                     val b2 = binding.lastfmBody2
                     val btn = binding.lastfmAction
                     val second = binding.lastfmActionSecondary
                     val hasSecond = second.visibility == View.VISIBLE
+                    val oneLine = state is LastfmCardState.Connected
                     check(findings, "$where top padding", dp(16), heading.top.toFloat(), dm.density)
                     check(findings, "$where heading row", dp(28), heading.height.toFloat(), dm.density)
                     check(findings, "$where heading->body", dp(12), (b1.top - heading.bottom).toFloat(), dm.density)
                     check(findings, "$where body 1", dp(22), b1.height.toFloat(), dm.density)
-                    check(findings, "$where body 1->2", 0f, (b2.top - b1.bottom).toFloat(), dm.density)
-                    check(findings, "$where body 2", dp(22), b2.height.toFloat(), dm.density)
-                    check(findings, "$where body->button", dp(12), (btn.top - b2.bottom).toFloat(), dm.density)
+                    val lastBody = if (oneLine) {
+                        if (b2.visibility != View.GONE) findings += "$where body 2 takes space on the connected card"
+                        b1
+                    } else {
+                        check(findings, "$where body 1->2", 0f, (b2.top - b1.bottom).toFloat(), dm.density)
+                        check(findings, "$where body 2", dp(22), b2.height.toFloat(), dm.density)
+                        b2
+                    }
+                    check(findings, "$where body->button", dp(12), (btn.top - lastBody.bottom).toFloat(), dm.density)
                     check(findings, "$where button height", dp(44), btn.height.toFloat(), dm.density)
 
                     val last = if (hasSecond) {
@@ -93,14 +102,19 @@ class LastfmScreenLayoutTest {
 
                     // The whole card is exactly its rounded links - nothing else in it
                     // takes space - and within half a pixel per link of the design
-                    // total: 172 for one action, 224 for two.
+                    // total: 172 for one action, 224 for two, 150 when connected.
                     val rpx = { v: Int -> (v * dm.density + 0.5f).toInt() }
-                    val links = listOf(16, 28, 12, 22, 22, 12, 44) +
+                    val links = listOf(16, 28, 12, 22) +
+                        (if (oneLine) emptyList() else listOf(22)) + listOf(12, 44) +
                         (if (hasSecond) listOf(8, 44) else emptyList()) + listOf(16)
                     if (card.height != links.sumOf { rpx(it) }) {
                         findings += "$where card is ${card.height}px, its links sum to ${links.sumOf { rpx(it) }}px"
                     }
-                    val designDp = if (hasSecond) 224 else 172
+                    val designDp = when {
+                        hasSecond -> 224
+                        oneLine -> 150
+                        else -> 172
+                    }
                     if (abs(card.height - dp(designDp)) > links.size * 0.5f + 0.5f) {
                         findings += "$where card ${card.height / dm.density}dp is not ~${designDp}dp"
                     }
@@ -161,16 +175,15 @@ class LastfmScreenLayoutTest {
                 pending.lastfmActionSecondary.text.toString(),
             )
 
-            val connected = render(inflater, LastfmCardState.Connected("f0ul482", 1_248))
+            val connected = render(inflater, LastfmCardState.Connected("f0ul482"))
             assertEquals(
                 ctx.getString(R.string.lastfm_card_connected_heading),
                 connected.lastfmCardHeading.text.toString(),
             )
             assertEquals("f0ul482", connected.lastfmBody1.text.toString())
             assertEquals(
-                "the count names whose total it is",
-                "Всего в Last.fm: 1 248 скробблов",
-                connected.lastfmBody2.text.toString(),
+                "no lifetime count and no empty row where it was",
+                View.GONE, connected.lastfmBody2.visibility,
             )
             assertEquals(
                 ctx.getString(R.string.lastfm_action_disconnect),
@@ -202,17 +215,23 @@ class LastfmScreenLayoutTest {
     }
 
     @Test
-    fun aConnectedAccountWithNoCountStillReadsAsConnected() {
+    fun aCardRenderedAfterTheConnectedOneGetsItsSecondLineBack() {
+        // The views are reused when the state changes on screen: the connected
+        // card's GONE must not leak into the card drawn after it.
         onMainActivity { activity ->
             val inflater = inflaterFor(activity, night = false)
-            val b = render(inflater, LastfmCardState.Connected("f0ul482", null))
+            val dm = inflater.context.resources.displayMetrics
+            val widthPx = (designWidthDp * dm.density).roundToInt()
+            val b = bind(inflater, widthPx)
 
-            assertEquals("f0ul482", b.lastfmBody1.text.toString())
-            assertEquals(
-                "a count that could not be read is left out, never shown as 0",
-                View.INVISIBLE, b.lastfmBody2.visibility,
-            )
-            assertEquals(View.VISIBLE, b.lastfmCheck.visibility)
+            SettingsLastfmFragment.render(b, LastfmCardState.Connected("f0ul482"))
+            assertEquals(View.GONE, b.lastfmBody2.visibility)
+
+            SettingsLastfmFragment.render(b, LastfmCardState.Disconnected)
+            assertEquals(View.VISIBLE, b.lastfmBody2.visibility)
+            SettingsLastfmFragment.render(b, LastfmCardState.Connected("f0ul482"))
+            SettingsLastfmFragment.render(b, LastfmCardState.AuthorizationPending)
+            assertEquals("pending keeps the line's space", View.INVISIBLE, b.lastfmBody2.visibility)
         }
     }
 
@@ -241,7 +260,7 @@ class LastfmScreenLayoutTest {
 
                 assertEquals(
                     "connected (night=$night)", primary,
-                    tintOf(LastfmCardState.Connected("f0ul482", 1)),
+                    tintOf(LastfmCardState.Connected("f0ul482")),
                 )
                 for (other in listOf(
                     LastfmCardState.Disconnected,
@@ -275,7 +294,7 @@ class LastfmScreenLayoutTest {
     private fun states() = listOf(
         LastfmCardState.Disconnected,
         LastfmCardState.AuthorizationPending,
-        LastfmCardState.Connected("f0ul482", 22_258),
+        LastfmCardState.Connected("f0ul482"),
         LastfmCardState.ReauthRequired("f0ul482"),
     )
 

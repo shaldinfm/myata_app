@@ -14,6 +14,7 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.example.musicplayerapp.data.TrackKey
 import com.example.musicplayerapp.data.lastfm.LastfmApi
+import com.example.musicplayerapp.data.lastfm.LastfmAuth
 import com.example.musicplayerapp.data.lastfm.LastfmBackend
 import com.example.musicplayerapp.data.lastfm.LastfmRequest
 import com.example.musicplayerapp.data.lastfm.LastfmStoredSession
@@ -23,6 +24,7 @@ import com.example.musicplayerapp.data.lastfm.queue.LastfmQueueDatabase
 import com.example.musicplayerapp.data.lastfm.queue.LastfmScrobbleScheduler
 import com.example.musicplayerapp.data.lastfm.queue.LastfmScrobbleWorker
 import com.example.musicplayerapp.data.lastfm.queue.ScrobbleQueueEntry
+import com.example.musicplayerapp.data.lastfm.queue.ScrobbleSender
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -151,6 +153,49 @@ class LastfmScrobbleWorkerTest {
 
         assertTrue(api.requests.isEmpty())
         assertEquals(1, db.scrobbleQueueDao().count())
+    }
+
+    /**
+     * Error 33 (Last.fm Pro required) on the device's own storage: the real Room
+     * queue and the real `lastfm_session`. A sender of its own rather than the
+     * worker's: the process's sender stays blocked after 33 until a restart, which
+     * would hold back every later test in this process.
+     */
+    @Test
+    fun proRequiredKeepsTheSessionAndEveryQueuedRow() = runBlocking {
+        seed(t0, t0 + 300)
+        val requests = mutableListOf<String>()
+        val sender = ScrobbleSender(
+            dao = { db.scrobbleQueueDao() },
+            session = { PrefsLastfmSessionStore(context).read() },
+            requests = { LiveLastfm.fakeRequests() },
+            api = {
+                object : LastfmApi {
+                    override suspend fun send(request: LastfmRequest): LastfmTransportResult {
+                        synchronized(requests) { requests += request.method }
+                        return LastfmTransportResult.Body("""{"error":33,"message":"Last.fm Pro required"}""")
+                    }
+                }
+            },
+            invalidateSession = { u, k -> LastfmAuth.forContext(context).invalidateSession(u, k) },
+            writesEnabled = { true },
+        )
+
+        assertEquals(ScrobbleSender.Result.Blocked, sender.drain())
+        assertEquals(ScrobbleSender.Result.Blocked, sender.drain())
+
+        assertEquals("one request, no retry loop", listOf("track.scrobble"), requests)
+        assertEquals(
+            "the account stays linked",
+            LastfmStoredSession(sessionKey = "sk-fabricated", username = "p6a-listener"),
+            PrefsLastfmSessionStore(context).read(),
+        )
+        assertEquals("no scrobble lost", 2, db.scrobbleQueueDao().count())
+        for (startedAt in listOf(t0, t0 + 300)) {
+            val row = db.scrobbleQueueDao().find("myata", startedAt)!!
+            assertEquals("row untouched", 0, row.attempts)
+            assertEquals("row untouched", 0L, row.nextAttemptAt)
+        }
     }
 
     /** Accepts every scrobble it is sent, or answers nothing at all. */

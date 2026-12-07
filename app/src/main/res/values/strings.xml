@@ -675,18 +675,6 @@
     <string name="lastfm_card_reauth_body_2">Подключите аккаунт заново.</string>
     <string name="lastfm_action_reconnect">Подключить заново</string>
 
-    <!--
-      The count is the account's LIFETIME Last.fm total from user.getInfo, not this
-      app's contribution - which is why the label names whose number it is. The
-      three noun forms are chosen in Kotlin by LastfmCountText, not by <plurals>,
-      which would follow the device locale and print Russian words under English
-      rules. See LastfmCountText.
-    -->
-    <string name="lastfm_total_scrobbles">Всего в Last.fm: %1$s</string>
-    <string name="lastfm_scrobbles_one">скроббл</string>
-    <string name="lastfm_scrobbles_few">скроббла</string>
-    <string name="lastfm_scrobbles_many">скробблов</string>
-
     <!-- Transient messages (G6b P3b owner decision); no frozen frame draws an error.
          The network one covers "no answer" and "Last.fm refused" alike: the second is
          rare and the listener's next step is the same. -->

@@ -33,15 +33,14 @@ sealed class LastfmEvent {
  * Every state is recomputed from `lastfm_session` via [LastfmAuth.link] - on
  * creation, on resume and after every action. So a recreated screen, a restored
  * back stack after process death, or a return from the browser all land on the
- * right card with nothing to save or restore here. The only thing held in memory is
- * the playcount, which is deliberately never persisted.
+ * right card with nothing to save or restore here.
  *
- * ## One lookup per account per ViewModel
+ * ## Only the free methods
  *
- * `user.getInfo` runs when the screen shows a linked account whose count it has not
- * read yet - which covers both opening the screen and the moment an exchange
- * succeeds, through one path. No startup fetch, no Settings-row fetch. A failed
- * lookup leaves the account linked and the count hidden.
+ * Showing a card makes no request at all. The only calls this screen can cause are
+ * the authorisation ones - `auth.getToken` on a tap, `auth.getSession` on resume
+ * with a pending token - both free without Last.fm Pro. The account's lifetime
+ * count (`user.getInfo`) is no longer read: since 1 December 2026 it needs Pro.
  *
  * ## Busy
  *
@@ -57,11 +56,6 @@ class LastfmViewModel(app: Application) : AndroidViewModel(app) {
     val event: LiveData<LastfmEvent?> = _event
 
     private var busy = false
-
-    /** The count, and the username it belongs to - never shown for anyone else. */
-    private var playcount: Long? = null
-    private var playcountFor: String? = null
-    private var fetchingFor: String? = null
 
     init {
         publish()
@@ -134,35 +128,7 @@ class LastfmViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun publish() {
-        val link = current()
-        if (link is LastfmLink.Linked) {
-            if (playcountFor != link.username) {
-                playcount = null
-                fetchPlaycount(link.username)
-            }
-        } else {
-            playcount = null
-            playcountFor = null
-        }
-        val shown = if (link is LastfmLink.Linked && playcountFor == link.username) playcount else null
-        _state.value = LastfmScreenState.cardFor(link, shown)
-    }
-
-    private fun fetchPlaycount(username: String) {
-        if (fetchingFor == username) return
-        fetchingFor = username
-        viewModelScope.launch {
-            val count = auth().fetchPlaycount(username)
-            fetchingFor = null
-            // Only for the account that is still linked - a disconnect or another
-            // account while the lookup was in flight must not inherit this number.
-            val link = current()
-            if (link is LastfmLink.Linked && link.username == username) {
-                playcount = count
-                playcountFor = username
-                _state.value = LastfmScreenState.cardFor(link, count)
-            }
-        }
+        _state.value = LastfmScreenState.cardFor(current())
     }
 
     private fun say(@StringRes text: Int) {

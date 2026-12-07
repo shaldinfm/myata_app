@@ -9,6 +9,7 @@ Last updated: 2026-09-11.
 - **API 36**: `compileSdk 36`, `targetSdk 36`, `minSdk 24`.
 - **Networking is secure**: full TLS validation with per-domain bundled trust anchors (`SecureNetModule`, `network_security_config.xml`). The old trust-all `UnsafeNetModule` is gone. Cleartext remains permitted for the audio stream host only, as a TV/legacy fallback that is now TV-only, TLS-triggered and episode-scoped.
 - **Play App Signing is resolved and documented** — see [PLAY_APP_SIGNING_CHECK.md](PLAY_APP_SIGNING_CHECK.md). Release signing comes from a local untracked `keystore.properties` ([RELEASE_SIGNING.md](RELEASE_SIGNING.md)), and the build refuses to produce an unsigned release artifact.
+- **Last.fm runs without Last.fm Pro**: only `auth.getToken`, `auth.getSession`, `track.updateNowPlaying` and `track.scrobble` are called, all free after the 1 December 2026 API change; the Pro-only lifetime count (`user.getInfo`) is gone — see [LASTFM-FREE-API.md](LASTFM-FREE-API.md).
 - Local folders D / A / B are **read-only archives**, not development sources.
 - All new work: branch off `main` → draft PR → owner merges. Agents follow [../CLAUDE.md](../CLAUDE.md) and [../AGENTS.md](../AGENTS.md).
 

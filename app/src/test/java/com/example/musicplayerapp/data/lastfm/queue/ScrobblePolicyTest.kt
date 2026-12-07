@@ -59,7 +59,7 @@ class ScrobblePolicyTest {
         assertEquals(ScrobblePolicy.Global.Retry, ScrobblePolicy.forGlobalError(11))
         assertEquals(ScrobblePolicy.Global.Retry, ScrobblePolicy.forGlobalError(16))
         assertEquals(ScrobblePolicy.Global.Reauthenticate, ScrobblePolicy.forGlobalError(9))
-        for (code in listOf(2, 3, 4, 5, 6, 7, 8, 10, 13, 26, 27, 29, 0, 99, -1)) {
+        for (code in listOf(2, 3, 4, 5, 6, 7, 8, 10, 13, 26, 27, 29, 33, 0, 99, -1)) {
             assertEquals("code $code", ScrobblePolicy.Global.StopUntilRestart, ScrobblePolicy.forGlobalError(code))
         }
     }

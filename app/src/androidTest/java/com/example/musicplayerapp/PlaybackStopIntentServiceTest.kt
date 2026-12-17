@@ -1,6 +1,8 @@
 package com.example.musicplayerapp
 
 import android.Manifest
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -33,8 +35,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
+import org.junit.AssumptionViolatedException
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
 import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -45,10 +51,11 @@ import java.util.concurrent.TimeUnit
  * ## The defect
  *
  * `ForwardingPlayer.stop()` - `MediaController.stop()` (COMMAND_STOP), the media key
- * STOP, a legacy controller's `onStop` (Bluetooth/AVRCP, Android Auto) - stopped the
- * ExoPlayer and nothing else. `userWantsPlayback`, the durable record and the armed
- * retry survived it: the retry fired and the radio came back by itself; a parked
- * episode was woken by the returning network; a restart read "playback wanted".
+ * STOP, a legacy controller's `onStop` (Bluetooth/AVRCP, Android Auto) and swiping
+ * the media notification away - stopped the ExoPlayer and nothing else.
+ * `userWantsPlayback`, the durable record and the armed retry survived it: the retry
+ * fired and the radio came back by itself; a parked episode was woken by the
+ * returning network; a restore of the saved intent read "playback wanted".
  *
  * ## How a failure is made without the internet or Dline
  *
@@ -57,7 +64,33 @@ import java.util.concurrent.TimeUnit
  * Media3 reports a network error, and `RecoveryPolicy` arms its retries exactly as on
  * a real outage. Nothing in this class reaches a stream server, before or after the
  * fix - a regression that restarts playback shows itself as a retry and a
- * `BUFFERING` in the log and the player, not as audio. The rule is removed in [tidy].
+ * `BUFFERING` in the log and the player, not as audio.
+ *
+ * ## The test's own iptables rules, and nobody else's
+ *
+ * Everything this class adds lives in one chain of its own, [TEST_CHAIN], in both
+ * `iptables` and `ip6tables`: the chain holds the REJECT/DROP, and `OUTPUT` holds one
+ * jump into it for the app's uid. Cleanup ([removeTestNetworkRules]) deletes exactly
+ * the `OUTPUT` rules that jump into [TEST_CHAIN], then flushes and deletes the chain -
+ * nothing else is matched, so rules from anyone else (netd, another suite, a person
+ * at the shell) are never touched, even one for the same uid. It runs before every
+ * test (a crashed or killed earlier run leaves nothing behind for this one) and after
+ * every test, and each pass checks that no trace of [TEST_CHAIN] is left and writes
+ * one `S1Net` log line with what it removed.
+ *
+ * ## Without root
+ *
+ * On an image without `su` (`google_play`, a real phone) every test is **skipped**,
+ * not failed and not passed: JUnit reports it as an assumption failure, and the
+ * [skipLog] rule writes one `S1Result SKIPPED <test>: <reason>` line per test so a
+ * run can be counted - `adb logcat -s S1Result` - and a skip is never mistaken for a
+ * pass. Beyond the one `su 0 id` probe nothing is run against the device then: no
+ * iptables, no player, no controller. `-e s1NoRoot true` makes a rooted image behave
+ * as an unrooted one (without even the probe), to check exactly that. s05 and s10 are
+ * skipped the same way below API 30, with the same `SKIPPED` line.
+ *
+ * Note that `am instrument` still ends such a run with `OK (n tests)`: skips are
+ * status `-4` per test and the `SKIPPED` lines, never the summary.
  *
  * ## The witnesses
  *
@@ -75,12 +108,25 @@ class PlaybackStopIntentServiceTest {
     private lateinit var scenario: ActivityScenario<MainActivity>
     private var controllerFuture: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
     private var originalMusicVolume = -1
-    private var blockRule: String? = null
     private var airplane = false
+
+    /** Set once [setUp] is past the root check; [tidy] touches nothing before that. */
+    private var rooted = false
+
+    /** One `S1Result SKIPPED` line per skipped test, so a run can count its skips. */
+    @get:Rule
+    val skipLog = object : TestWatcher() {
+        override fun skipped(e: AssumptionViolatedException, description: Description) {
+            android.util.Log.w("S1Result", "SKIPPED ${description.methodName}: ${e.message}")
+        }
+    }
 
     @Before
     fun setUp() {
-        assumeTrue("needs the emulator's root shell: ${shell("su 0 id")}", shell("su 0 id").contains("uid=0"))
+        val simulated = InstrumentationRegistry.getArguments().getString("s1NoRoot") == "true"
+        val id = if (simulated) "simulated by -e s1NoRoot true" else shell("su 0 id").trim()
+        assumeTrue("no root shell (needs a google_apis emulator): $id", !simulated && id.contains("uid=0"))
+        rooted = true
         muteMusicStream()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         awaitController()
@@ -89,18 +135,21 @@ class PlaybackStopIntentServiceTest {
         SleepTimerStore.clearForTest(context)
         drainService()
         shell("logcat -c")
+        removeTestNetworkRules("before") // after the clear, so its S1Net line stays in the log
     }
 
     @After
     fun tidy() {
+        if (!rooted) return // skipped: nothing was started, nothing to undo
         if (airplane) setAirplane(false)
         runCatching { awaitStoppedAndEmpty("tearDown") }
-        unblockNetwork()
+        val cleanup = runCatching { removeTestNetworkRules("after") }
         releaseController()
         PlaybackIntentStore.clearForTest(context)
         SleepTimerStore.clearForTest(context)
         restoreMusicVolume()
         if (this::scenario.isInitialized) scenario.close()
+        cleanup.getOrThrow() // a rule left behind fails this test, after the rest is undone
     }
 
     // ==================== Stop with a fast retry armed ====================
@@ -165,16 +214,29 @@ class PlaybackStopIntentServiceTest {
             logsSince(stopAt).any { "RECOVERY_RESUMED_ON_NETWORK" in it })
     }
 
-    // ==================== Stop, then the process comes back ====================
+    // ==================== Stop, then the saved intent is restored ====================
 
+    /**
+     * What Stop leaves in the durable record, and that restoring the saved intent
+     * does not undo it.
+     *
+     * This is **not** a process death. The service and the test share one process,
+     * so killing it would kill the test, and `START_STICKY` comes back with a null
+     * intent no test can send. Instead [PlaybackIntentContract.ACTION_RESTORE] (debug
+     * builds only) runs, on the live service, the same restore method a null-intent
+     * restart runs; the record it reads is the real one on disk. What is not covered
+     * here: the process actually dying, the system re-creating the service, and
+     * anything kept only in memory surviving or not - the record is written to
+     * storage, so the restore does not depend on memory.
+     */
     @Test
-    fun s06_stop_survives_a_restart_of_the_service() {
+    fun s06_stop_is_not_undone_by_restoring_the_saved_intent() {
         blockNetwork()
         play(Streams.MYATA)
         awaitLog("s06: a retry armed") { "RECOVERY_SCHEDULED" in it }
         val stopAt = logMark()
         onPlayer { it.stop() }
-        // What a START_STICKY restart reads. Before S1 this said "wanted".
+        // What the restore reads. Before S1 this said "wanted".
         assertEquals(
             PlaybackIntentStore.Stored.Known(Streams.MYATA, wantsPlayback = false),
             awaitStored("s06: the record") { it is PlaybackIntentStore.Stored.Known && !it.wantsPlayback },
@@ -182,7 +244,7 @@ class PlaybackStopIntentServiceTest {
         command(PlaybackIntentContract.ACTION_RESTORE)
         drainService()
         assertQuiet("s06", stopAt, 5_000)
-        assertFalse("the restart resumed playback after Stop",
+        assertFalse("restoring the saved intent resumed playback after Stop",
             logsSince(stopAt).any { "PLAYBACK_INTENT_RESUMING" in it })
     }
 
@@ -236,6 +298,91 @@ class PlaybackStopIntentServiceTest {
         assertTrue("the player left IDLE again", after.any { "STATE_CHANGED" in it && "state=BUFFERING" in it })
     }
 
+    // ==================== Swiping the notification away ====================
+
+    /**
+     * Swiping the media notification away while a fast retry is armed ends the
+     * intent and cancels the retry, like any other Stop.
+     *
+     * The system fires the notification's `deleteIntent` when it is swiped away; the
+     * test fires the very same `PendingIntent`, taken from the notification the
+     * service posted, rather than dragging the shade (a gesture that is slow and
+     * flaky on emulators). In Media3 1.7.1 that intent is a media-button STOP from
+     * the notification's own controller, flagged `NOTIFICATION_DISMISSED_EVENT_KEY`,
+     * so it reaches the player through the same `ForwardingPlayer.stop()` as s01-s03 -
+     * if a Media3 update routes it elsewhere, this is the test that says so.
+     *
+     * On API 31 the notification was still ongoing (not swipeable) at this moment, in
+     * s09 and in s10 alike: the service was still in the foreground. A listener can
+     * swipe it once the service has left the foreground, which these tests do not wait
+     * for; what they pin is where the delete intent leads, whenever it is fired. Each
+     * writes the flag it saw as `notificationOngoingAtSwipe` in its `S1Result` line.
+     */
+    @Test
+    fun s09_swiping_the_notification_away_cancels_an_armed_fast_retry() {
+        blockNetwork()
+        play(Streams.MYATA)
+        val notification = awaitMediaNotification("s09")
+        awaitLog("s09: the second fast retry armed") { "RECOVERY_SCHEDULED" in it && "attempt=2 " in it }
+        val ongoing = mediaNotificationOrNull()?.let { (it.flags and Notification.FLAG_ONGOING_EVENT) != 0 }
+        val stopAt = logMark()
+        notification.deleteIntent.send()
+        val after = awaitLog("s09: the swipe arrived as a Stop", since = stopAt) {
+            "PLAYER_STOP" in it && "source=session" in it
+        }
+        assertStopEndedEverything("s09", stopAt, expectCancelledPhase = "fast")
+        assertQuiet("s09", stopAt, QUIET_AFTER_FAST_MS)
+        result("s09 stop=${field(after, "state")} notificationOngoingAtSwipe=$ongoing")
+    }
+
+    /**
+     * The same swipe while the episode is parked waiting for the network: the
+     * intent ends, and the returning network wakes nothing.
+     */
+    @Test
+    fun s10_swiping_the_notification_away_while_waiting_for_the_network() {
+        assumeTrue("airplane mode by `cmd connectivity` needs API 30+", Build.VERSION.SDK_INT >= 30)
+        blockNetwork() // even a regression that restarts on the network reaches no server
+        setAirplane(true)
+        awaitNoNetwork()
+        play(Streams.GOLD)
+        awaitLog("s10: the episode parked") { "RECOVERY_WAITING_FOR_NETWORK" in it }
+        val notification = awaitMediaNotification("s10")
+        val ongoing = (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0
+        val stopAt = logMark()
+        notification.deleteIntent.send()
+        awaitLog("s10: the swipe arrived as a Stop", since = stopAt) { "PLAYER_STOP" in it && "source=session" in it }
+        awaitLog("s10: the intent was cleared", since = stopAt) { "USER_INTENT_CLEARED" in it && "reason=user_stop" in it }
+        awaitStored("s10: the record") { it is PlaybackIntentStore.Stored.Known && !it.wantsPlayback }
+        setAirplane(false)
+        awaitLog("s10: the network is back", timeoutMs = 30_000, since = stopAt) { "NETWORK_AVAILABLE" in it }
+        assertQuiet("s10", stopAt, 10_000)
+        assertFalse("the network woke an episode the listener had swiped away",
+            logsSince(stopAt).any { "RECOVERY_RESUMED_ON_NETWORK" in it })
+        result("s10 notificationOngoingAtSwipe=$ongoing")
+    }
+
+    /** The service's media notification - the one carrying its session - with a delete intent. */
+    private fun awaitMediaNotification(name: String): Notification {
+        val deadline = SystemClock.uptimeMillis() + COMMAND_TIMEOUT_MS
+        while (SystemClock.uptimeMillis() < deadline) {
+            mediaNotificationOrNull()?.let { return it }
+            Thread.sleep(100)
+        }
+        val posted = notificationManager().activeNotifications.map {
+            "id=${it.id} channel=${it.notification.channelId} delete=${it.notification.deleteIntent != null}"
+        }
+        fail("$name: no media notification with a delete intent; posted: $posted")
+        error("unreachable")
+    }
+
+    private fun mediaNotificationOrNull(): Notification? =
+        notificationManager().activeNotifications
+            .map { it.notification }
+            .firstOrNull { it.extras.containsKey(Notification.EXTRA_MEDIA_SESSION) && it.deleteIntent != null }
+
+    private fun notificationManager() = context.getSystemService(NotificationManager::class.java)
+
     // ==================== assertions ====================
 
     private fun assertStopEndedEverything(name: String, since: Int, expectCancelledPhase: String?) {
@@ -270,23 +417,53 @@ class PlaybackStopIntentServiceTest {
 
     // ==================== the network ====================
 
+    /** Cuts the app's uid off: [target] (REJECT or DROP) in [TEST_CHAIN], one jump from OUTPUT. */
     private fun blockNetwork(target: String = "REJECT") {
         val uid = context.applicationInfo.uid
-        val rule = "OUTPUT -m owner --uid-owner $uid -j $target"
-        shell("su 0 iptables -I $rule")
-        shell("su 0 ip6tables -I $rule")
-        blockRule = rule
-        assertTrue("the rule is in place", shell("su 0 iptables -S OUTPUT").contains("--uid-owner $uid"))
+        for (tool in IPTABLES) {
+            if (!hasTestChain(tool)) shell("su 0 $tool -N $TEST_CHAIN")
+            shell("su 0 $tool -F $TEST_CHAIN")
+            shell("su 0 $tool -A $TEST_CHAIN -j $target")
+            if (testJumps(tool).isEmpty()) shell("su 0 $tool -I OUTPUT -m owner --uid-owner $uid -j $TEST_CHAIN")
+            assertEquals("$tool: one jump into $TEST_CHAIN", 1, testJumps(tool).size)
+            assertTrue("$tool: $TEST_CHAIN holds the $target",
+                shell("su 0 $tool -S $TEST_CHAIN").lines().any { it.trim().startsWith("-A $TEST_CHAIN -j $target") })
+        }
     }
 
-    private fun unblockNetwork() {
-        val rule = blockRule ?: return
-        repeat(3) {
-            shell("su 0 iptables -D $rule")
-            shell("su 0 ip6tables -D $rule")
+    /**
+     * Removes what this class added and nothing else: the OUTPUT rules that jump into
+     * [TEST_CHAIN], then the chain. Fails if any trace of the chain is left.
+     */
+    private fun removeTestNetworkRules(phase: String) {
+        val uid = context.applicationInfo.uid
+        val report = StringBuilder("phase=$phase")
+        val left = mutableListOf<String>()
+        for (tool in IPTABLES) {
+            val jumps = testJumps(tool)
+            for (rule in jumps) shell("su 0 $tool -D ${rule.removePrefix("-A ")}")
+            val hadChain = hasTestChain(tool)
+            if (hadChain) {
+                shell("su 0 $tool -F $TEST_CHAIN")
+                shell("su 0 $tool -X $TEST_CHAIN")
+            }
+            // Someone else's rule for our uid is reported, never removed.
+            val foreign = shell("su 0 $tool -S OUTPUT").lines().map { it.trim() }
+                .filter { "--uid-owner $uid " in "$it " && !it.endsWith("-j $TEST_CHAIN") }
+            report.append(" $tool:jumps=${jumps.size},chain=$hadChain,foreignForUid=${foreign.size}")
+            left += shell("su 0 $tool -S").lines().map { it.trim() }
+                .filter { line -> line.split(' ').any { it == TEST_CHAIN } }.map { "$tool $it" }
         }
-        blockRule = null
+        android.util.Log.i("S1Net", "$report left=${left.size}")
+        assertTrue("test iptables rules left after cleanup ($phase): $left", left.isEmpty())
     }
+
+    private fun testJumps(tool: String): List<String> =
+        shell("su 0 $tool -S OUTPUT").lines().map { it.trim() }
+            .filter { it.startsWith("-A OUTPUT ") && it.endsWith("-j $TEST_CHAIN") }
+
+    private fun hasTestChain(tool: String): Boolean =
+        shell("su 0 $tool -S").lines().any { it.trim() == "-N $TEST_CHAIN" }
 
     private fun setAirplane(on: Boolean) {
         shell("cmd connectivity airplane-mode ${if (on) "enable" else "disable"}")
@@ -489,5 +666,9 @@ class PlaybackStopIntentServiceTest {
 
         /** Past every fast delay the episode could have armed by then (2 s, 4 s + jitter). */
         const val QUIET_AFTER_FAST_MS = 12_000L
+
+        /** The one iptables chain this class owns; cleanup matches nothing else. */
+        const val TEST_CHAIN = "myata_s1_test"
+        val IPTABLES = listOf("iptables", "ip6tables")
     }
 }

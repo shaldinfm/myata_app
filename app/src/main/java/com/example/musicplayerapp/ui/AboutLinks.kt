@@ -1,5 +1,7 @@
 package com.example.musicplayerapp.ui
 
+import com.example.musicplayerapp.data.MyataHosts
+
 /**
  * Every destination "О нас" opens, in one place so they can be asserted.
  *
@@ -23,7 +25,7 @@ object AboutLinks {
      * moved it to the radiomyata playlists page. Tile art, geometry, label and
      * grid position are untouched - only where it lands.
      */
-    const val YANDEX_MUSIC = "https://links.radiomyata.ru/playlists/"
+    val YANDEX_MUSIC: String = MyataHosts.PLAYLISTS_PAGE
 
     /**
      * One-time donation, "Поддержать эфир".

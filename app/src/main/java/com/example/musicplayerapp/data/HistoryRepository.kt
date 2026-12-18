@@ -40,7 +40,6 @@ class HistoryRepository(private val client: OkHttpClient) {
 
     companion object {
         private const val TAG = "HistoryRepository"
-        private const val BASE_URL = "https://radiomyata.ru/api_track_history.php"
 
         /**
          * Replaces the network for instrumented tests, the way
@@ -66,7 +65,7 @@ class HistoryRepository(private val client: OkHttpClient) {
         sourceOverrideForTest?.let { return it(stream, limit) }
 
         return withContext(Dispatchers.IO) {
-            val url = "$BASE_URL?stream=$stream&limit=$limit"
+            val url = "${MyataHosts.TRACK_HISTORY}?stream=$stream&limit=$limit"
             try {
                 val request = Request.Builder()
                     .url(url)

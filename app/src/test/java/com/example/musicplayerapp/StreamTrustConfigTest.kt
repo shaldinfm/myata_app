@@ -1,6 +1,8 @@
 package com.example.musicplayerapp
 
+import com.example.musicplayerapp.data.MyataHosts
 import java.io.File
+import java.net.URI
 import java.security.MessageDigest
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
@@ -14,8 +16,8 @@ import org.junit.Test
 import org.w3c.dom.Element
 
 /**
- * The stream hosts are trusted on every Android version the app supports, and
- * trusting them opened no cleartext door.
+ * The stream hosts and the station's own site are trusted on every Android version the
+ * app supports, and trusting them opened no cleartext door.
  *
  * ## The failure this pins
  *
@@ -44,12 +46,17 @@ class StreamTrustConfigTest {
         const val SYSTEM = "system"
         const val R46 = "@raw/globalsign_root_r46"
         const val R6 = "@raw/globalsign_root_r6"
+        const val X1 = "@raw/isrg_root_x1"
 
         /** Published by GlobalSign; the served chain's root matched it on 2026-09-25. */
         const val R46_SHA256 =
             "4FA3126D8D3A11D1C4855A4F807CBAD6CF919D3A5A88B03BEA2C6372D93C40C9"
         const val R6_SHA256 =
             "2CABEAFE37D06CA22ABA7391C0033D25982952C453647349763A3AB5AD6CCF69"
+
+        /** Published by Let's Encrypt; what both site domains chain to on 2026-12-19. */
+        const val X1_SHA256 =
+            "96BCEC06264976F37460779ACF28C5A7CFE8A3C0AAE11A8FFCEE05C0BDDF08C6"
     }
 
     // ---- 1. the anchors themselves ----------------------------------------------------
@@ -70,6 +77,17 @@ class StreamTrustConfigTest {
         assertRoot(cert)
     }
 
+    @Test
+    fun `ISRG Root X1 is the official root`() {
+        val cert = certificate("isrg_root_x1.pem")
+        assertEquals(X1_SHA256, sha256(cert))
+        assertEquals(
+            "CN=ISRG Root X1,O=Internet Security Research Group,C=US",
+            cert.subjectX500Principal.name,
+        )
+        assertRoot(cert)
+    }
+
     // ---- 2. who gets them ---------------------------------------------------------------
 
     @Test
@@ -82,6 +100,35 @@ class StreamTrustConfigTest {
         assertEquals(setOf(SYSTEM, R46, R6), anchors(configFor(NODE_HOST)))
         // Any other node the provider redirects to lands in the same block.
         assertEquals(setOf(SYSTEM, R46, R6), anchors(configFor("drh-node-07.dline-media.com")))
+    }
+
+    /**
+     * Android 7.0 has no ISRG Root X1 of its own, so without this block every request to
+     * the site fails there - and nowhere else, which is how it would go unnoticed.
+     */
+    @Test
+    fun `the active site trusts the system store and X1`() {
+        val active = URI(MyataHosts.ACTIVE.origin).host
+        assertEquals("radiomyata.com", active)
+        assertEquals(setOf(SYSTEM, X1), anchors(configFor(active)))
+        // Every address the app's own clients request is on that host.
+        for (url in listOf(MyataHosts.METADATA_FEED, MyataHosts.TRACK_HISTORY, MyataHosts.PLAYLISTS_FEED)) {
+            assertEquals(active, URI(url).host)
+        }
+    }
+
+    /** A rollback release (`ACTIVE = RU`) has to work on Android 7.0 as well. */
+    @Test
+    fun `the rollback site keeps its trust`() {
+        assertEquals(setOf(SYSTEM, X1), anchors(configFor(URI(MyataHosts.RU.origin).host)))
+    }
+
+    @Test
+    fun `X1 is added for the site's own domains and nothing else`() {
+        val withX1 = domainConfigs().filter { X1 in anchors(it) }.flatMap { domains(it) }
+        assertEquals(setOf("radiomyata.com" to false, "radiomyata.ru" to true), withX1.toSet())
+        val base = children(children(baseConfig(), "trust-anchors").single(), "certificates")
+        assertEquals(listOf(SYSTEM), base.map { it.getAttribute("src") })
     }
 
     // ---- 3. cleartext stays where it was --------------------------------------------------
@@ -106,6 +153,8 @@ class StreamTrustConfigTest {
         assertEquals("false", baseConfig().getAttribute("cleartextTrafficPermitted"))
         assertFalse(cleartextPermitted("example.com"))
         assertFalse(cleartextPermitted("radiomyata.ru"))
+        assertFalse(cleartextPermitted("radiomyata.com"))
+        assertFalse(cleartextPermitted("links.radiomyata.com"))
     }
 
     // ---- helpers --------------------------------------------------------------------------

@@ -11,8 +11,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
@@ -35,7 +33,7 @@ class MetadataRepository(private val client: OkHttpClient) {
 
     private suspend fun fetchAllStreamsMetadata(): Map<String, PlayerState>? = withContext(Dispatchers.IO) {
         try {
-            val url = "https://radiomyata.ru/api_all_tracks.php?v=${System.currentTimeMillis()}"
+            val url = "${MyataHosts.METADATA_FEED}?v=${System.currentTimeMillis()}"
             val request = Request.Builder().url(url).build()
 
             client.newCall(request).execute().use { response ->
@@ -82,23 +80,19 @@ class MetadataRepository(private val client: OkHttpClient) {
     suspend fun fetchPlaylists(): List<MyataPlaylist> = withContext(Dispatchers.IO) {
         var connection: HttpURLConnection? = null
         try {
-            val url = URL("https://radiomyata.ru/covers/playlists.txt")
+            val url = URL(MyataHosts.PLAYLISTS_FEED)
             connection = (url.openConnection() as HttpsURLConnection).apply {
                 // Without these the defaults are "wait forever", which is how a slow
                 // network kept the splash screen up indefinitely (issue #9).
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
             }
-            val lastModified = connection.lastModified
-
-            val br = BufferedReader(InputStreamReader(connection.getInputStream()))
-            val wholeText = br.readText()
-            br.close()
+            val document = PlaylistsDownload.read(connection)
 
             // The link goes through untouched - see PlaylistFeed on why a slug's
             // hyphen can never be read as the separator.
-            val version = if (lastModified > 0) lastModified else System.currentTimeMillis()
-            PlaylistFeed.parse(wholeText).map { entry ->
+            val version = if (document.lastModified > 0) document.lastModified else System.currentTimeMillis()
+            PlaylistFeed.parse(document.text).map { entry ->
                 MyataPlaylist(entry.link, Uri.parse("${entry.image}?v=$version"))
             }
         } catch (e: Exception) {

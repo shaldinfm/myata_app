@@ -851,11 +851,26 @@ class MediaPlayerService(): MediaSessionService(){
                 Log.d("MediaPlayerService", "Pause action: Stream stopped (buffer cleared) for radio edge")
             }
 
+            /**
+             * A Stop from the session: `MediaController.stop()` (COMMAND_STOP), the
+             * media key STOP, a legacy controller's `onStop` (Bluetooth/AVRCP, Android
+             * Auto, Wear). It stays a Stop - the player goes to IDLE as before - but it
+             * also ends the listener's intent, like every other explicit stop in this
+             * service: without it a fast or slow retry armed before the Stop, a parked
+             * episode woken by the network, or a restart of the process brought the
+             * radio back by itself (issue: playback after Stop).
+             *
+             * [pause] reaches here too and has already ended the intent; the second
+             * call writes the same record and finds nothing left to cancel. The
+             * service's own stops (sleep timer, the `stop` command, a retry) call the
+             * ExoPlayer directly and never come through this method.
+             */
             override fun stop() {
                 PlaybackLog.event(
                     "PLAYER_STOP", "source" to "session",
                     "state" to PlaybackLog.stateName(playbackState)
                 )
+                onPlaybackNoLongerWanted("user_stop")
                 super.stop()
             }
 

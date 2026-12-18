@@ -33,8 +33,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PlaylistCardClickTest {
 
-    private val danceMix = "https://links.radiomyata.ru/playlists/?slug=dance-mix"
-    private val plain = "https://links.radiomyata.ru/playlists/?slug=chill"
+    private val danceMix = "https://links.radiomyata.com/playlists/?slug=dance-mix"
+    private val plain = "https://links.radiomyata.com/playlists/?slug=chill"
 
     private val samples = listOf(
         MyataPlaylist(danceMix, Uri.parse("https://example.invalid/dance.jpg")),

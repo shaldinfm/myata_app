@@ -26,6 +26,7 @@ import com.example.musicplayerapp.BuildConfig
 import com.example.musicplayerapp.SecureNetModule
 import com.example.musicplayerapp.MainActivity
 import com.example.musicplayerapp.data.BootIdentity
+import com.example.musicplayerapp.data.MyataHosts
 import com.example.musicplayerapp.data.PlaybackIntentStore
 import com.example.musicplayerapp.data.SleepTimerStore
 import com.example.musicplayerapp.data.Streams
@@ -2052,7 +2053,7 @@ class MediaPlayerService(): MediaSessionService(){
     
     private suspend fun fetchMetadataAndGetDelay(): Long {
         return try {
-            val url = "https://radiomyata.ru/api_all_tracks.php?v=${System.currentTimeMillis()}"
+            val url = "${MyataHosts.METADATA_FEED}?v=${System.currentTimeMillis()}"
             val request = Request.Builder().url(url).build()
             
             httpClient.newCall(request).execute().use { response ->

@@ -94,6 +94,31 @@ class PlaylistFeedTest {
         assertEquals(listOf(danceMix), PlaylistFeed.parse(feed).map { it.link })
     }
 
+    /**
+     * The file the app actually downloads, as published on 2026-12-18 (a snapshot in the
+     * test resources, so the test stays offline). One entry of it uses a plain hyphen as
+     * the separator, four link to Spotify.
+     */
+    @Test
+    fun `the published com file parses whole`() {
+        val text = javaClass.getResourceAsStream("/playlists.com.txt")!!.use {
+            it.readBytes().toString(Charsets.UTF_8)
+        }
+
+        val entries = PlaylistFeed.parse(text)
+
+        assertEquals(44, entries.size)
+        assertEquals(setOf("radiomyata.com"), entries.map { URI(it.image).host }.toSet())
+        assertEquals(
+            mapOf("links.radiomyata.com" to 40, "open.spotify.com" to 4),
+            entries.groupingBy { URI(it.link).host }.eachCount(),
+        )
+        assertEquals("https://radiomyata.com/covers/2026.png", entries.first().image)
+        assertEquals("2026", slugOf(entries.first().link))
+        assertEquals("xtra2025", slugOf(entries.last().link))
+        assertEquals("2014", slugOf(entries.single { it.image.endsWith("/2014.png") }.link))
+    }
+
     /** The `slug` query parameter, read the way any URL parser reads it. */
     private fun slugOf(link: String): String? =
         URI(link).rawQuery

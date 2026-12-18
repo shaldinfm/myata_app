@@ -12,9 +12,10 @@ import java.util.concurrent.TimeUnit
  * client uses the platform SSL socket factory, so certificates and hostnames are
  * fully verified.
  *
- * The reason UnsafeNetModule existed is handled declaratively instead. Two of our
+ * The reason UnsafeNetModule existed is handled declaratively instead. Our own
  * hosts chain to roots that older Android system trust stores do not carry:
  *
+ *   radiomyata.com        -> ISRG Root X1            (system store: Android 7.1.1+)
  *   radiomyata.ru         -> ISRG Root X1            (system store: Android 7.1.1+)
  *   radio.dline-media.com -> GlobalSign Root R46 (system store: Android 14+),
  *                            GlobalSign Root CA - R6 (system store: recent Android only)

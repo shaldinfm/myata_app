@@ -99,7 +99,8 @@ class HistoryRepositoryTest {
         runBlocking { HistoryRepository(client).fetchHistory("gold", 30) }
 
         val url = seen!!.url
-        assertEquals("radiomyata.ru", url.host)
+        assertEquals("https", url.scheme)
+        assertEquals("radiomyata.com", url.host)
         assertEquals("/api_track_history.php", url.encodedPath)
         assertEquals("gold", url.queryParameter("stream"))
         assertEquals("30", url.queryParameter("limit"))

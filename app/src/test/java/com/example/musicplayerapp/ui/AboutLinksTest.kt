@@ -14,7 +14,7 @@ class AboutLinksTest {
 
     @Test
     fun yandexTileOpensThePlaylistsPage() {
-        assertEquals("https://links.radiomyata.ru/playlists/", AboutLinks.YANDEX_MUSIC)
+        assertEquals("https://links.radiomyata.com/playlists/", AboutLinks.YANDEX_MUSIC)
     }
 
     /**

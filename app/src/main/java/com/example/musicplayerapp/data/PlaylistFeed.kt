@@ -1,16 +1,16 @@
 package com.example.musicplayerapp.data
 
 /**
- * The parser for `radiomyata.ru/covers/playlists.txt`, the file HOME's playlist row is
- * built from.
+ * The parser for the playlists file ([MyataHosts.PLAYLISTS_FEED]), the one HOME's
+ * playlist row is built from.
  *
  * Each entry is a cover URL and the playlist's link, separated by a dash **with
  * whitespace on both sides**, and entries are separated by a blank line:
  *
  * ```
- * https://radiomyata.ru/covers/dance.jpg — https://links.radiomyata.ru/playlists/?slug=dance-mix
+ * https://radiomyata.com/covers/dance.jpg — https://links.radiomyata.com/playlists/?slug=dance-mix
  *
- * https://radiomyata.ru/covers/rock.jpg - https://links.radiomyata.ru/playlists/?slug=rock
+ * https://radiomyata.com/covers/rock.jpg - https://links.radiomyata.com/playlists/?slug=rock
  * ```
  *
  * The whitespace is what keeps a hyphen inside a URL - `?slug=dance-mix` - from being

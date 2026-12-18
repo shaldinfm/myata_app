@@ -2,10 +2,11 @@
 <!--
     Full TLS validation for the whole app.
 
-    Everything defaults to the system trust store over HTTPS. Two of our own hosts
+    Everything defaults to the system trust store over HTTPS. Our own hosts
     additionally get a bundled root, because their chains end at CAs that older
     Android system stores do not carry:
 
+      radiomyata.com        -> ISRG Root X1            (system store: Android 7.1.1+)
       radiomyata.ru         -> ISRG Root X1            (system store: Android 7.1.1+)
       radio.dline-media.com -> GlobalSign Root R46     (system store: Android 14+)
                                GlobalSign Root CA - R6 (system store: recent Android only)
@@ -28,7 +29,22 @@
         </trust-anchors>
     </base-config>
 
-    <!-- Metadata API, track history and playlist covers. -->
+    <!--
+        Metadata API, track history, the playlists file and playlist covers. The exact
+        host: links.radiomyata.com opens in the browser, which does not read this file.
+    -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">radiomyata.com</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/isrg_root_x1" />
+        </trust-anchors>
+    </domain-config>
+
+    <!--
+        The previous domain. No request goes there while MyataHosts.ACTIVE is COM; the
+        block stays so that a rollback release works on Android 7.0.
+    -->
     <domain-config>
         <domain includeSubdomains="true">radiomyata.ru</domain>
         <trust-anchors>

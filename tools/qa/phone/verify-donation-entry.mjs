@@ -15,7 +15,7 @@
  *   4. DonateFragment does not open, and the legacy ActPayment WebView flow is
  *      never entered;
  *   5. the Boosty tile still opens https://boosty.to/myata;
- *   6. the Я.Музыка tile opens https://links.radiomyata.ru/playlists/;
+ *   6. the Я.Музыка tile opens https://links.radiomyata.com/playlists/;
  *   7. Back returns to "О нас" rather than Home or the launcher.
  *
  * 1, 2 and 7 are layout-sensitive, so they run in Light and Dark at 320, 360,
@@ -54,7 +54,7 @@ const DENSITY = 420;
 // host alone, so a tile pointed at the right site but the wrong page fails.
 const DONATE_URL = "https://yoomoney.ru/to/410015757768507";
 const BOOSTY_URL = "https://boosty.to/myata";
-const YANDEX_URL = "https://links.radiomyata.ru/playlists/";
+const YANDEX_URL = "https://links.radiomyata.com/playlists/";
 
 const sh = (a) => execFileSync(ADB, ["-s", SERIAL, ...a], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 const shBin = (a) => execFileSync(ADB, ["-s", SERIAL, ...a], { encoding: "buffer", maxBuffer: 64 * 1024 * 1024 });

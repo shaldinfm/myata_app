@@ -23,6 +23,7 @@ class MyataHostsTest {
         assertEquals("https://radiomyata.com/covers/playlists.com.txt", MyataHosts.PLAYLISTS_FEED)
         assertEquals("https://links.radiomyata.com/playlists/", MyataHosts.PLAYLISTS_PAGE)
         assertEquals(MyataHosts.PLAYLISTS_PAGE, AboutLinks.YANDEX_MUSIC)
+        assertEquals("https://radiomyata.com/app/privacy.html", MyataHosts.PRIVACY_POLICY)
     }
 
     /** The domain and the file name move together: `.ru` has no `playlists.com.txt` contract. */

@@ -539,6 +539,8 @@
       except the three marked as owner corrections.
     -->
     <string name="settings_section_other">Прочее</string>
+    <!-- Settings and the registration screen. -->
+    <string name="privacy_policy">Политика конфиденциальности</string>
     <string name="report_title">Сообщить о проблеме</string>
     <string name="report_prompt">Что случилось?</string>
 

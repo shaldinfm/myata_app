@@ -31,6 +31,7 @@ object MyataHosts {
         val trackHistory = "$origin/api_track_history.php"
         val playlistsFeed = "$origin/covers/$playlistsFile"
         val playlistsPage = "$linksOrigin/playlists/"
+        val privacyPolicy = "$origin/app/privacy.html"
     }
 
     internal val COM = Site(
@@ -59,4 +60,7 @@ object MyataHosts {
 
     /** The playlists page the Я.Музыка tile opens in a browser. */
     val PLAYLISTS_PAGE: String = ACTIVE.playlistsPage
+
+    /** The privacy policy, opened in a browser. Same file on both domains. */
+    val PRIVACY_POLICY: String = ACTIVE.privacyPolicy
 }

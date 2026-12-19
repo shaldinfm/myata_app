@@ -121,7 +121,7 @@ class SettingsLayoutTest {
                 // unconditionally and hidden by SettingsFragment when the build has
                 // no Last.fm credentials - LastfmEntryPointTest holds that half.
                 "Интеграции", "Last.fm", "Не подключён",
-                "Прочее", "Сообщить о проблеме",
+                "Прочее", "Сообщить о проблеме", "Политика конфиденциальности",
             )
             val missing = built.filter { s -> present.none { it.contains(s) } }
             assertTrue(

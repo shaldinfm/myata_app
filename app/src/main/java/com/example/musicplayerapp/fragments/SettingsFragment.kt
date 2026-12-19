@@ -1,5 +1,7 @@
 package com.example.musicplayerapp.fragments
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -9,6 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.example.musicplayerapp.MainActivity
 import com.example.musicplayerapp.R
+import com.example.musicplayerapp.data.MyataHosts
 import com.example.musicplayerapp.data.ThemeStore
 import com.example.musicplayerapp.data.lastfm.LastfmConfig
 import com.example.musicplayerapp.data.lastfm.LastfmLink
@@ -133,9 +136,16 @@ class SettingsFragment : Fragment() {
         // halves of it.
         binding.settingsRowReportProblem.visibility =
             if (ReportConfig.isConfigured) View.VISIBLE else View.GONE
-        binding.settingsSectionOther.visibility = binding.settingsRowReportProblem.visibility
         binding.settingsRowReportProblem.setOnClickListener {
             findNavController().navigate(R.id.action_settings_to_report_problem)
+        }
+
+        // Always drawn, which is why `Прочее` no longer hides with the row above.
+        binding.settingsRowPrivacyPolicy.setOnClickListener {
+            startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(MyataHosts.PRIVACY_POLICY))
+                    .addCategory(Intent.CATEGORY_BROWSABLE)
+            )
         }
 
         // `Интеграции > Last.fm` (G6b P3a). Same rule as the report row one step

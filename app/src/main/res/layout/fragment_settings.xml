@@ -511,6 +511,47 @@
                         android:scaleType="fitCenter"
                         android:src="@drawable/ic_profile_chevron" />
                 </LinearLayout>
+
+                <!-- Not in the frozen frame: Google Play requires the policy to be
+                     reachable from inside the app. Always drawn. -->
+                <LinearLayout
+                    android:id="@+id/settings_row_privacy_policy"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/profile_row_height"
+                    android:layout_marginTop="@dimen/profile_row_margin_top"
+                    android:background="@drawable/bg_profile_row"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="@dimen/profile_row_icon_margin_start"
+                    android:paddingEnd="@dimen/profile_row_icon_margin_start">
+
+                    <ImageView
+                        android:layout_width="@dimen/profile_row_icon_size"
+                        android:layout_height="@dimen/profile_row_icon_size"
+                        android:contentDescription="@null"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_profile_document" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/profile_row_label_margin_start"
+                        android:layout_weight="1"
+                        android:gravity="center_vertical"
+                        android:minHeight="@dimen/profile_account_label_box"
+                        android:text="@string/privacy_policy"
+                        android:textAppearance="@style/TextAppearance.Myata.Onest.Medium.16_22"
+                        android:textColor="@color/profile_row_label" />
+
+                    <ImageView
+                        android:layout_width="@dimen/profile_account_chevron_size"
+                        android:layout_height="@dimen/profile_account_chevron_size"
+                        android:contentDescription="@null"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_profile_chevron" />
+                </LinearLayout>
             </LinearLayout>
         </ScrollView>
     </LinearLayout>

@@ -301,6 +301,25 @@
                     android:text="@string/auth_have_account"
                     android:textAppearance="@style/TextAppearance.Myata.Onest.Regular.14_20"
                     android:textColor="@color/primary" />
+
+                <!-- Not in the frozen frame. This is where the listener hands over a
+                     name and an email, so the policy is one tap away. Last in the
+                     column, so nothing the frame places moves. -->
+                <TextView
+                    android:id="@+id/auth_privacy_policy"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:background="?android:attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:minHeight="48dp"
+                    android:paddingStart="@dimen/profile_margin"
+                    android:paddingEnd="@dimen/profile_margin"
+                    android:text="@string/privacy_policy"
+                    android:textAppearance="@style/TextAppearance.Myata.Onest.Regular.14_20"
+                    android:textColor="@color/text_secondary" />
             </LinearLayout>
         </ScrollView>
     </LinearLayout>

@@ -292,9 +292,13 @@ class ReportEntryPointsTest {
                     activity.findViewById<View>(R.id.settings_row_report_problem).visibility,
                 )
                 assertEquals(
-                    "and its section goes with it rather than standing empty",
-                    View.GONE,
+                    "the section stays: the privacy policy row is always in it",
+                    View.VISIBLE,
                     activity.findViewById<View>(R.id.settings_section_other).visibility,
+                )
+                assertEquals(
+                    View.VISIBLE,
+                    activity.findViewById<View>(R.id.settings_row_privacy_policy).visibility,
                 )
                 // The rest of Settings is untouched.
                 assertEquals(

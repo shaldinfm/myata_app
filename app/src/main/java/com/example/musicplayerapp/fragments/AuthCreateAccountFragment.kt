@@ -1,5 +1,7 @@
 package com.example.musicplayerapp.fragments
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -9,6 +11,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.findNavController
 import com.example.musicplayerapp.R
+import com.example.musicplayerapp.data.MyataHosts
 import com.example.musicplayerapp.databinding.FragmentAuthCreateAccountBinding
 import com.example.musicplayerapp.ui.auth.AuthFormState
 import com.example.musicplayerapp.ui.auth.AuthViewModel
@@ -72,6 +75,13 @@ class AuthCreateAccountFragment : Fragment() {
             // listener sees, and this is what is actually true.
             if (viewModel.isBusy) return@setOnClickListener
             findNavController().navigate(R.id.action_auth_create_account_to_auth_sign_in)
+        }
+
+        binding.authPrivacyPolicy.setOnClickListener {
+            startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(MyataHosts.PRIVACY_POLICY))
+                    .addCategory(Intent.CATEGORY_BROWSABLE)
+            )
         }
 
         viewModel.state.observe(viewLifecycleOwner) { render(it) }
